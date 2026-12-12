@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.16.2
+- The new-task dialog answers on the first send. The held prompt went back into the prompt box while the dialog was open, and the dialog takes no answer over a draft, so the only way out was sending it again. The box now stays empty while the dialog is open; Esc puts the prompt back.
+
 ## 0.16.1
 - A held prompt with pasted images (new-task check or context hold) asks right away: Send it with the images, or Don't send it. A held prompt goes back into the box as text only, so before this the images were silently lost.
 

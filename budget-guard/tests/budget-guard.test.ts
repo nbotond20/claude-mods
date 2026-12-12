@@ -505,6 +505,34 @@ describe('budget-guard', () => {
     expect((await say(task)).text).toBe(task)
   })
 
+  test('the new-task dialog opens over an empty prompt box; Esc puts the prompt back', async ($, on) => {
+    const clock = mock.clock(on)
+    engine(on, { classify: 'an unrelated new task', clock: false })
+    let box = ''
+    const boxAtAsk: string[] = []
+    let answer: string | null = null
+    on('prompt.read', () => ({ value: { text: box, cursor: box.length } }) as any)
+    on('prompt.fill', ($: any, e: any) => ((box = e.text), { isFilled: true, text: box, cursor: box.length }) as any)
+    on('tool.call', { tool: 'AskUserQuestion' }, async ($: any, e: any) => {
+      await clock.advance(100) // the dialog stays open a while
+      boxAtAsk.push(box)
+      if (answer === null) return { deny: 'dismissed' } as any
+      return { result: { questions: e.questions, answers: { [e.questions[0].question]: answer } } } as any
+    })
+    await $.session.start({ surface: 'terminal', isInteractive: true, cwd: '/work' } as any)
+    const say = (text: string) => $.prompt.submit({ text, wait: false, origin: { kind: 'composer' } } as any) as any
+
+    await measure($, 10_000)
+    await say('add validation to the signup form fields')
+    await measure($, 120_000)
+    const task = 'write a migration script for the billing tables'
+    expect((await say(task)).drop).toMatch(/new task/)
+    await clock.advance(300)
+    expect(boxAtAsk).toEqual([''])
+    await clock.advance(100)
+    expect(box).toBe(task)
+  })
+
   test('a held new task asks in the dialog; dismissed, the band offers the choice', async ($, on) => {
     const clock = mock.clock(on)
     engine(on, { classify: 'an unrelated new task', clock: false })

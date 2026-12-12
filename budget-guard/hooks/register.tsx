@@ -1339,7 +1339,7 @@ const HOLD_KEEP = 'Keep and send'
 
 /**
  * The held new-task prompt asks in the same dialog as the approvals: clear, compact or keep, each
- * then sending it. Esc leaves it in the prompt box, where Enter sends it as is.
+ * then sending it. Esc puts it back in the prompt box, where Enter sends it as is.
  */
 function askHeld($: EngineInterface, text: string, tokens: number) {
   const ask = async () => {
@@ -1352,8 +1352,10 @@ function askHeld($: EngineInterface, text: string, tokens: number) {
       })
       .catch(() => null)
     const how = pick === HOLD_CLEAR ? 'clear' : pick === HOLD_COMPACT ? 'compact' : pick === HOLD_KEEP ? 'keep' : null
-    if (how) await resolvePending($, how, 'ask')
-    else await update($, pending, q => (q && q.text === text ? { ...q, asking: false } : q))
+    if (how) return resolvePending($, how, 'ask')
+    await update($, pending, q => (q && q.text === text ? { ...q, asking: false } : q))
+    // Only now: the dialog takes no answer while the prompt box holds a draft.
+    refill($, text)
   }
   // Detached, so the drop returns first; queued behind any approval already open.
   asking = asking.then(ask).catch(() => {})
@@ -1553,8 +1555,9 @@ export const register: Register = on => {
       }
       await update($, pending, () => ({ text: e.text, tokens, asking: interactive }))
       await trackLog($, 'hold', { reason: 'new_task', tokens })
-      refill($, e.text)
+      // Asking, the box stays empty until the dialog is dismissed: a draft in it locks the dialog.
       if (interactive) askHeld($, e.text, tokens)
+      else refill($, e.text)
       return { drop: `budget-guard: held as a new task with ${k(tokens)} of earlier context loaded (Esc leaves it in the prompt box; Enter sends it as is).` }
     }
 
